@@ -1,7 +1,7 @@
 {
   "name": "hotel-points-calculator",
   "private": true,
-  "version": "1.0.0",
+  "version": "0.1.0",
   "type": "module",
   "description": "酒店常旅客积分价值与回血计算器（支持12家国际/国内酒店集团、精确官方规则、多活动叠加与可覆盖估值）",
   "scripts": {

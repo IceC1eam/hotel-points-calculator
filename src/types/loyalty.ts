@@ -1,3 +1,5 @@
+export type Locale = 'zh' | 'en';
+
 export type CurrencyCode = 'CNY' | 'USD' | 'EUR';
 
 export type HotelRegion = 'international' | 'domestic';
@@ -156,6 +158,8 @@ export interface StayCalculationInput {
   overrides: ValuationOverrides;
   /** 单次试算临时覆盖的积分单价（元/万分；GHA 为 元/D$），undefined 表示不临时覆盖 */
   tempPointValueOverride?: number;
+  /** 输出说明语言（默认 zh） */
+  locale?: Locale;
 }
 
 export interface PromotionBreakdownItem {
@@ -231,6 +235,8 @@ export interface CashVsPointsInput {
   nights: number;
   /** 是否将“选择积分房而放弃的现金入住回血积分”计入机会成本 */
   includeForgonePoints: boolean;
+  /** 输出结论语言（默认 zh） */
+  locale?: Locale;
 }
 
 export interface CashVsPointsResult {

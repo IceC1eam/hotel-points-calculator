@@ -2,17 +2,22 @@ import React from 'react';
 import { RefreshCw, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { DEFAULT_EXCHANGE_RATES, HOTEL_PROGRAMS } from '../data/hotelPrograms';
 import { getSystemDefaultPointValue } from '../engine/calculator';
-import { ValuationOverrides } from '../types/loyalty';
+import { localizeProgram } from '../i18n/programEn';
+import { getUiText } from '../i18n/translations';
+import { Locale, ValuationOverrides } from '../types/loyalty';
 
 interface ValuationSettingsViewProps {
   overrides: ValuationOverrides;
   onChange: (next: ValuationOverrides) => void;
+  locale: Locale;
 }
 
 export const ValuationSettingsView: React.FC<ValuationSettingsViewProps> = ({
   overrides,
   onChange,
+  locale,
 }) => {
+  const t = getUiText(locale);
   const customCount = Object.keys(overrides.per10kCny).length;
 
   const setProgramOverride = (programId: string, rawVal: string) => {
@@ -43,11 +48,9 @@ export const ValuationSettingsView: React.FC<ValuationSettingsViewProps> = ({
           <div>
             <h3 className="card-title">
               <RefreshCw size={16} color="var(--primary)" />
-              <span>基准汇率设置（实时联动外币结算与刚兑型积分）</span>
+              <span>{t.fxTitle}</span>
             </h3>
-            <p className="card-subtitle">
-              修改汇率后，国际 8 家消费折算及雅高 / 香格里拉 / GHA 刚兑默认估值会自动同步更新
-            </p>
+            <p className="card-subtitle">{t.fxSubtitle}</p>
           </div>
           <div className="fx-inputs">
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
@@ -94,7 +97,7 @@ export const ValuationSettingsView: React.FC<ValuationSettingsViewProps> = ({
 
             <button type="button" className="btn" onClick={resetAll}>
               <RotateCcw size={13} />
-              <span>全部恢复 2026 默认</span>
+              <span>{t.resetAllBtn}</span>
             </button>
           </div>
         </div>
@@ -105,14 +108,12 @@ export const ValuationSettingsView: React.FC<ValuationSettingsViewProps> = ({
           <div>
             <h3 className="card-title">
               <SlidersHorizontal size={16} color="var(--primary)" />
-              <span>12 大酒店集团积分估值覆盖表</span>
+              <span>{t.valTableTitle}</span>
               {customCount > 0 && (
-                <span className="badge-dot">{customCount} 项已覆盖</span>
+                <span className="badge-dot">{t.overriddenCount(customCount)}</span>
               )}
             </h3>
-            <p className="card-subtitle">
-              留空则使用系统默认基准（自动保存在本地浏览器）；输入自定义值将全局覆盖该集团估值
-            </p>
+            <p className="card-subtitle">{t.valTableSubtitle}</p>
           </div>
         </div>
 
@@ -120,15 +121,16 @@ export const ValuationSettingsView: React.FC<ValuationSettingsViewProps> = ({
           <table className="val-table">
             <thead>
               <tr>
-                <th>酒店集团 / 计划</th>
-                <th>结算与口径</th>
-                <th>2026 系统默认基准</th>
-                <th>全局自定义覆盖</th>
-                <th>贬值背景与官方规则要点</th>
+                <th>{t.colGroup}</th>
+                <th>{t.colSettlement}</th>
+                <th>{t.colDefault}</th>
+                <th>{t.colOverride}</th>
+                <th>{t.colNotes}</th>
               </tr>
             </thead>
             <tbody>
               {HOTEL_PROGRAMS.map((program) => {
+                const locProg = localizeProgram(program, locale);
                 const sysDefault = getSystemDefaultPointValue(
                   program,
                   overrides.exchangeRates
@@ -136,22 +138,24 @@ export const ValuationSettingsView: React.FC<ValuationSettingsViewProps> = ({
                 const customVal = overrides.per10kCny[program.id];
                 const isOverridden = typeof customVal === 'number';
                 const unitLabel = program.displayPerSingleUnit
-                  ? `元/${program.pointUnitName}`
-                  : '元/万分';
+                  ? t.unitPerSingle(locProg.pointUnitName)
+                  : t.unitPer10k;
 
                 return (
                   <tr key={program.id}>
                     <td style={{ minWidth: 160 }}>
-                      <div style={{ fontWeight: 700 }}>{program.name}</div>
-                      <div className="breakdown-sub">{program.programName}</div>
+                      <div style={{ fontWeight: 700 }}>{locProg.name}</div>
+                      <div className="breakdown-sub">{locProg.programName}</div>
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <div>
                         {program.settlementCurrency} ·{' '}
-                        {program.taxBasis === 'pre_tax' ? '税前净消费' : '含税实付'}
+                        {program.taxBasis === 'pre_tax'
+                          ? t.preTaxShort
+                          : t.postTaxShort}
                       </div>
                       <div className="breakdown-sub">
-                        {program.valuationRangeText}
+                        {locProg.valuationRangeText}
                       </div>
                     </td>
                     <td className="tabular" style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
@@ -176,7 +180,7 @@ export const ValuationSettingsView: React.FC<ValuationSettingsViewProps> = ({
                           <button
                             type="button"
                             className="btn btn-ghost"
-                            title="恢复默认"
+                            title={t.resetSingleTitle}
                             onClick={() => setProgramOverride(program.id, '')}
                           >
                             <RotateCcw size={13} />
@@ -185,9 +189,10 @@ export const ValuationSettingsView: React.FC<ValuationSettingsViewProps> = ({
                       </div>
                     </td>
                     <td style={{ minWidth: 280, fontSize: 12, color: 'var(--text-secondary)' }}>
-                      <div>{program.valuationNote}</div>
+                      <div>{locProg.valuationNote}</div>
                       <div className="breakdown-sub" style={{ marginTop: 4 }}>
-                        规则：{program.earningRuleSummary}
+                        {t.rulePrefix}
+                        {locProg.earningRuleSummary}
                       </div>
                     </td>
                   </tr>

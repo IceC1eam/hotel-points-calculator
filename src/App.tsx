@@ -3,20 +3,29 @@ import {
   Calculator,
   Hotel,
   Info,
+  Languages,
   RotateCcw,
   Scale,
   SlidersHorizontal,
 } from 'lucide-react';
 import { getProgramById } from './data/hotelPrograms';
 import { calculateStayReturn } from './engine/calculator';
-import { CurrencyCode, ValuationOverrides } from './types/loyalty';
+import {
+  localizeBrandRate,
+  localizeProgram,
+  localizeTier,
+} from './i18n/programEn';
+import { getUiText } from './i18n/translations';
+import { CurrencyCode, Locale, ValuationOverrides } from './types/loyalty';
 import {
   CompareDraftState,
   createDefaultProgramDraft,
+  loadLocale,
   loadProgramDrafts,
   loadSelectedProgramId,
   loadValuationOverrides,
   ProgramDraftState,
+  saveLocale,
   saveProgramDrafts,
   saveSelectedProgramId,
   saveValuationOverrides,
@@ -30,6 +39,7 @@ import { ValuationSettingsView } from './components/ValuationSettingsView';
 type TabKey = 'calculator' | 'compare' | 'valuations';
 
 export default function App() {
+  const [locale, setLocale] = useState<Locale>(() => loadLocale());
   const [activeTab, setActiveTab] = useState<TabKey>('calculator');
   const [selectedProgramId, setSelectedProgramId] = useState<string>(() =>
     loadSelectedProgramId()
@@ -37,21 +47,32 @@ export default function App() {
   const [overrides, setOverrides] = useState<ValuationOverrides>(() =>
     loadValuationOverrides()
   );
-
-  // 每个酒店集团独立维护完整的会员等级、品牌、房价、活动、比价状态，并自动持久化
   const [draftsByProgram, setDraftsByProgram] = useState<
     Record<string, ProgramDraftState>
   >(() => loadProgramDrafts());
 
+  const t = getUiText(locale);
   const program = useMemo(
     () => getProgramById(selectedProgramId),
     [selectedProgramId]
+  );
+  const locProg = useMemo(
+    () => localizeProgram(program, locale),
+    [program, locale]
   );
 
   const currentDraft =
     draftsByProgram[program.id] ?? createDefaultProgramDraft(program);
 
-  // 自动持久化估值覆盖、各集团完整草稿、当前选中的集团
+  useEffect(() => {
+    saveLocale(locale);
+    document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
+    document.title =
+      locale === 'zh'
+        ? '酒店常旅客积分价值计算器 | 12大集团官方规则与回血引擎'
+        : 'Hotel Loyalty Points Calculator | 12 Hotel Groups Official Rules';
+  }, [locale]);
+
   useEffect(() => {
     saveValuationOverrides(overrides);
   }, [overrides]);
@@ -119,11 +140,17 @@ export default function App() {
         promotions: currentDraft.promotions,
         overrides,
         tempPointValueOverride: parsedTempOverride,
+        locale,
       }),
-    [program, currentDraft, numericNights, overrides, parsedTempOverride]
+    [program, currentDraft, numericNights, overrides, parsedTempOverride, locale]
   );
 
   const customOverrideCount = Object.keys(overrides.per10kCny).length;
+  const currentBrandLoc = localizeBrandRate(
+    program,
+    currentDraft.brandRateId,
+    locale
+  );
 
   return (
     <div className="app-shell">
@@ -134,42 +161,52 @@ export default function App() {
               <Hotel size={22} />
             </div>
             <div>
-              <h1 className="brand-title">酒店常旅客积分价值计算器</h1>
-              <p className="brand-subtitle">
-                12 大国际/国内集团 · 2026 国内实战基准 · 各集团配置自动记忆
-              </p>
+              <h1 className="brand-title">{t.appTitle}</h1>
+              <p className="brand-subtitle">{t.appSubtitle}</p>
             </div>
           </div>
 
-          <nav className="nav-tabs" aria-label="主导航">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <nav className="nav-tabs" aria-label="Main navigation">
+              <button
+                type="button"
+                className={`nav-tab ${activeTab === 'calculator' ? 'active' : ''}`}
+                onClick={() => setActiveTab('calculator')}
+              >
+                <Calculator size={15} />
+                <span>{t.tabCalculator}</span>
+              </button>
+              <button
+                type="button"
+                className={`nav-tab ${activeTab === 'compare' ? 'active' : ''}`}
+                onClick={() => setActiveTab('compare')}
+              >
+                <Scale size={15} />
+                <span>{t.tabCompare}</span>
+              </button>
+              <button
+                type="button"
+                className={`nav-tab ${activeTab === 'valuations' ? 'active' : ''}`}
+                onClick={() => setActiveTab('valuations')}
+              >
+                <SlidersHorizontal size={15} />
+                <span>{t.tabValuations}</span>
+                {customOverrideCount > 0 && (
+                  <span className="badge-dot">{customOverrideCount}</span>
+                )}
+              </button>
+            </nav>
+
             <button
               type="button"
-              className={`nav-tab ${activeTab === 'calculator' ? 'active' : ''}`}
-              onClick={() => setActiveTab('calculator')}
+              className="btn"
+              onClick={() => setLocale((prev) => (prev === 'zh' ? 'en' : 'zh'))}
+              title={locale === 'zh' ? 'Switch to English' : '切换为中文'}
             >
-              <Calculator size={15} />
-              <span>入住回血计算</span>
+              <Languages size={14} />
+              <span>{locale === 'zh' ? 'EN' : '中文'}</span>
             </button>
-            <button
-              type="button"
-              className={`nav-tab ${activeTab === 'compare' ? 'active' : ''}`}
-              onClick={() => setActiveTab('compare')}
-            >
-              <Scale size={15} />
-              <span>现金 vs 积分比价</span>
-            </button>
-            <button
-              type="button"
-              className={`nav-tab ${activeTab === 'valuations' ? 'active' : ''}`}
-              onClick={() => setActiveTab('valuations')}
-            >
-              <SlidersHorizontal size={15} />
-              <span>积分估值与汇率</span>
-              {customOverrideCount > 0 && (
-                <span className="badge-dot">{customOverrideCount}</span>
-              )}
-            </button>
-          </nav>
+          </div>
         </div>
       </header>
 
@@ -180,6 +217,7 @@ export default function App() {
             onSelect={setSelectedProgramId}
             overrides={overrides}
             drafts={draftsByProgram}
+            locale={locale}
           />
         )}
 
@@ -191,7 +229,7 @@ export default function App() {
                 <div className="card-header">
                   <div>
                     <h3 className="card-title">
-                      <span>{program.name}</span>
+                      <span>{locProg.name}</span>
                       <span
                         style={{
                           fontSize: 12,
@@ -199,25 +237,25 @@ export default function App() {
                           color: 'var(--text-muted)',
                         }}
                       >
-                        ({program.programName})
+                        ({locProg.programName})
                       </span>
                     </h3>
-                    <p className="card-subtitle">{program.earningRuleSummary}</p>
+                    <p className="card-subtitle">{locProg.earningRuleSummary}</p>
                   </div>
                   <button
                     type="button"
                     className="btn"
-                    title="重置当前酒店集团的填写信息与活动"
+                    title={t.resetGroupTitle}
                     onClick={resetCurrentProgramDraft}
                   >
                     <RotateCcw size={13} />
-                    <span>重置本集团</span>
+                    <span>{t.resetGroupBtn}</span>
                   </button>
                 </div>
 
                 <div className="form-grid">
                   <div className="form-field">
-                    <label className="field-label">品牌倍率档位</label>
+                    <label className="field-label">{t.brandRateLabel}</label>
                     <select
                       className="select"
                       value={currentDraft.brandRateId}
@@ -225,25 +263,20 @@ export default function App() {
                         updateCurrentDraft({ brandRateId: e.target.value })
                       }
                     >
-                      {program.brandRates.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.name}
-                        </option>
-                      ))}
+                      {program.brandRates.map((b) => {
+                        const lb = localizeBrandRate(program, b.id, locale);
+                        return (
+                          <option key={b.id} value={b.id}>
+                            {lb.name}
+                          </option>
+                        );
+                      })}
                     </select>
-                    <span className="field-hint">
-                      {
-                        (
-                          program.brandRates.find(
-                            (b) => b.id === currentDraft.brandRateId
-                          ) ?? program.brandRates[0]
-                        ).examples
-                      }
-                    </span>
+                    <span className="field-hint">{currentBrandLoc.examples}</span>
                   </div>
 
                   <div className="form-field">
-                    <label className="field-label">会员等级（独立记忆）</label>
+                    <label className="field-label">{t.tierLabel}</label>
                     <select
                       className="select"
                       value={currentDraft.tierId}
@@ -251,17 +284,24 @@ export default function App() {
                         updateCurrentDraft({ tierId: e.target.value })
                       }
                     >
-                      {program.tiers.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name}
-                          {t.note ? `（${t.note}）` : ''}
-                        </option>
-                      ))}
+                      {program.tiers.map((tier) => {
+                        const lt = localizeTier(program, tier.id, locale);
+                        return (
+                          <option key={tier.id} value={tier.id}>
+                            {lt.name}
+                            {lt.note
+                              ? locale === 'zh'
+                                ? `（${lt.note}）`
+                                : ` (${lt.note})`
+                              : ''}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
 
                   <div className="form-field">
-                    <label className="field-label">入住晚数（Nights）</label>
+                    <label className="field-label">{t.nightsLabel}</label>
                     <input
                       type="number"
                       className="input tabular"
@@ -280,7 +320,7 @@ export default function App() {
                           className={`quick-tag ${numericNights === n ? 'active' : ''}`}
                           onClick={() => updateCurrentDraft({ nights: String(n) })}
                         >
-                          {n} 晚
+                          {n} {t.nightUnit}
                         </button>
                       ))}
                     </div>
@@ -288,7 +328,7 @@ export default function App() {
 
                   <div className="form-field">
                     <label className="field-label">
-                      <span>房价金额</span>
+                      <span>{t.priceLabel}</span>
                       <div className="segmented">
                         <button
                           type="button"
@@ -297,7 +337,7 @@ export default function App() {
                             updateCurrentDraft({ priceMode: 'per_night' })
                           }
                         >
-                          每晚
+                          {t.perNight}
                         </button>
                         <button
                           type="button"
@@ -306,7 +346,7 @@ export default function App() {
                             updateCurrentDraft({ priceMode: 'total_stay' })
                           }
                         >
-                          总计
+                          {t.totalStay}
                         </button>
                       </div>
                     </label>
@@ -341,7 +381,7 @@ export default function App() {
                   {program.taxBasis === 'pre_tax' ? (
                     <div className="form-field full">
                       <label className="field-label">
-                        <span>税费口径（该集团按税前净消费计分）</span>
+                        <span>{t.taxSectionLabel}</span>
                         <div className="segmented">
                           <button
                             type="button"
@@ -350,7 +390,7 @@ export default function App() {
                               updateCurrentDraft({ inputIncludesTax: true })
                             }
                           >
-                            输入为含税总价
+                            {t.inputIncludesTax}
                           </button>
                           <button
                             type="button"
@@ -359,7 +399,7 @@ export default function App() {
                               updateCurrentDraft({ inputIncludesTax: false })
                             }
                           >
-                            输入为税前净价
+                            {t.inputExcludesTax}
                           </button>
                         </div>
                       </label>
@@ -377,15 +417,10 @@ export default function App() {
                           }
                         />
                         <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-                          % 综合税费率
+                          {t.taxRateSuffix}
                         </span>
                         <div className="quick-tags" style={{ marginTop: 0 }}>
-                          {[
-                            ['16.6', '国内星级 16.6% (10%服务费+6%税)'],
-                            ['6', '国内无服务费 6%'],
-                            ['10', '海外常见 10%'],
-                            ['0', '0%'],
-                          ].map(([rate, label]) => (
+                          {t.taxPresets.map(([rate, label]) => (
                             <button
                               key={rate}
                               type="button"
@@ -405,9 +440,7 @@ export default function App() {
                       <div className="rule-banner">
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <Info size={14} color="var(--primary)" />
-                          <span>
-                            国内本土集团按 App <strong>实付含税有效房费（CNY）</strong>直接计分，无需扣除增值税或换算外币。
-                          </span>
+                          <span>{t.domesticTaxNote}</span>
                         </div>
                       </div>
                     </div>
@@ -422,6 +455,7 @@ export default function App() {
                 onChange={(nextPromos) =>
                   updateCurrentDraft({ promotions: nextPromos })
                 }
+                locale={locale}
               />
             </div>
 
@@ -435,6 +469,7 @@ export default function App() {
                 updateCurrentDraft({ tempOverride: val })
               }
               onOpenValuationSettings={() => setActiveTab('valuations')}
+              locale={locale}
             />
           </div>
         )}
@@ -446,17 +481,20 @@ export default function App() {
             nights={numericNights}
             compareState={currentDraft.compare}
             onChange={updateCurrentCompare}
+            locale={locale}
           />
         )}
 
         {activeTab === 'valuations' && (
-          <ValuationSettingsView overrides={overrides} onChange={setOverrides} />
+          <ValuationSettingsView
+            overrides={overrides}
+            onChange={setOverrides}
+            locale={locale}
+          />
         )}
       </main>
 
-      <footer className="app-footer">
-        酒店常旅客积分价值计算器 · 2026 国内实战基准（支持各集团独立状态记忆与本地自动持久化）
-      </footer>
+      <footer className="app-footer">{t.footerText}</footer>
     </div>
   );
 }

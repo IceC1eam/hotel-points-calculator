@@ -324,4 +324,40 @@ describe('Hotel Loyalty Points Calculation Engine', () => {
     expect(cmp.recommendation).toBe('points');
     expect(cmp.realizedValuePer10kCny).toBeGreaterThan(400);
   });
+
+  it('Bilingual locale support: outputs English notes and summary when locale="en"', () => {
+    const ihg = getProgramById('ihg');
+    const stayEn = calculateStayReturn({
+      program: ihg,
+      brandRateId: 'ihg_standard',
+      tierId: 'diamond',
+      nights: 2,
+      priceMode: 'per_night',
+      inputAmount: 100,
+      inputCurrency: 'USD',
+      inputIncludesTax: false,
+      taxRatePercent: 0,
+      promotions: [
+        { ...ihg.presetPromotions[0], enabled: true },
+      ],
+      overrides: defaultOverrides,
+      locale: 'en',
+    });
+
+    expect(stayEn.formulaNotes[0]).toContain('Eligible basis: Pre-tax net spend');
+    expect(stayEn.promoBreakdown[0].name).toContain('Quarterly Classic');
+    expect(stayEn.promoBreakdown[0].detail).toContain('triggered 1×');
+
+    const cmpEn = calculateCashVsPoints({
+      stayResult: stayEn,
+      pointsInputMode: 'per_night',
+      awardPointsInput: 10000,
+      awardCashCopayCny: 0,
+      awardDiscountMode: 'none',
+      nights: 2,
+      includeForgonePoints: true,
+      locale: 'en',
+    });
+    expect(cmpEn.summary).toContain('Redeeming points saves');
+  });
 });

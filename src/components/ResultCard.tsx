@@ -1,6 +1,8 @@
 import React from 'react';
 import { RotateCcw, SlidersHorizontal } from 'lucide-react';
-import { HotelProgram, StayCalculationResult } from '../types/loyalty';
+import { localizeProgram } from '../i18n/programEn';
+import { getUiText } from '../i18n/translations';
+import { HotelProgram, Locale, StayCalculationResult } from '../types/loyalty';
 
 interface ResultCardProps {
   program: HotelProgram;
@@ -9,6 +11,7 @@ interface ResultCardProps {
   tempOverride: string;
   onTempOverrideChange: (val: string) => void;
   onOpenValuationSettings: () => void;
+  locale: Locale;
 }
 
 export const ResultCard: React.FC<ResultCardProps> = ({
@@ -18,17 +21,20 @@ export const ResultCard: React.FC<ResultCardProps> = ({
   tempOverride,
   onTempOverrideChange,
   onOpenValuationSettings,
+  locale,
 }) => {
+  const t = getUiText(locale);
+  const locProg = localizeProgram(program, locale);
   const unitSuffix = program.displayPerSingleUnit
-    ? `元 / ${program.pointUnitName}`
-    : '元 / 万分';
+    ? t.unitPerSingle(locProg.pointUnitName)
+    : t.unitPer10k;
 
   const sourceBadge =
     result.valuation.source === 'temp_override'
-      ? '单次临时覆盖'
+      ? t.sourceTemp
       : result.valuation.source === 'global_override'
-        ? '全局自定义估值'
-        : '2026 系统默认基准';
+        ? t.sourceGlobal
+        : t.sourceDefault;
 
   return (
     <div className="card sticky-panel">
@@ -40,7 +46,7 @@ export const ResultCard: React.FC<ResultCardProps> = ({
       >
         <div className="hero-top-tag">
           <span>
-            {program.programName} · 共 {nights} 晚
+            {locProg.programName} · {t.totalNightsTag(nights)}
           </span>
           <span>{sourceBadge}</span>
         </div>
@@ -49,7 +55,7 @@ export const ResultCard: React.FC<ResultCardProps> = ({
             <span className="hero-points">
               {result.totalPoints.toLocaleString()}
             </span>
-            <span className="hero-unit">{program.pointUnitName}</span>
+            <span className="hero-unit">{locProg.pointUnitName}</span>
           </div>
           <div className="hero-cny tabular">
             ≈ ¥{result.totalValueCny.toFixed(2)}
@@ -59,19 +65,19 @@ export const ResultCard: React.FC<ResultCardProps> = ({
 
       <div className="kpi-grid">
         <div className="kpi-box">
-          <div className="kpi-label">综合回血率</div>
+          <div className="kpi-label">{t.returnRate}</div>
           <div className="kpi-val highlight tabular">
             {result.returnRatePercent.toFixed(1)}%
           </div>
         </div>
         <div className="kpi-box">
-          <div className="kpi-label">等效净总价</div>
+          <div className="kpi-label">{t.effectiveNetTotal}</div>
           <div className="kpi-val tabular">
             ¥{result.effectiveNetTotalCny.toFixed(0)}
           </div>
         </div>
         <div className="kpi-box">
-          <div className="kpi-label">等效净单晚</div>
+          <div className="kpi-label">{t.effectiveNetPerNight}</div>
           <div className="kpi-val tabular">
             ¥{result.effectiveNetPerNightCny.toFixed(0)}
           </div>
@@ -81,11 +87,17 @@ export const ResultCard: React.FC<ResultCardProps> = ({
       <div className="breakdown-list">
         <div className="breakdown-row">
           <div>
-            <div className="breakdown-label">实付含税总房费</div>
+            <div className="breakdown-label">{t.totalCashPaid}</div>
             <div className="breakdown-sub">
               {program.taxBasis === 'pre_tax'
-                ? `税前计分基数：${result.eligibleSpendInSettlement.toFixed(2)} ${result.settlementCurrency}`
-                : `含税计分基数：${result.eligibleSpendInSettlement.toFixed(2)} ${result.settlementCurrency}`}
+                ? t.preTaxBasisText(
+                    result.eligibleSpendInSettlement.toFixed(2),
+                    result.settlementCurrency
+                  )
+                : t.postTaxBasisText(
+                    result.eligibleSpendInSettlement.toFixed(2),
+                    result.settlementCurrency
+                  )}
             </div>
           </div>
           <div className="breakdown-val tabular">
@@ -96,31 +108,29 @@ export const ResultCard: React.FC<ResultCardProps> = ({
         <div className="breakdown-row">
           <div>
             <div className="breakdown-label">
-              {program.isPercentCashback ? '等级基础返还' : '基础积分'}
+              {program.isPercentCashback ? t.baseCashbackLabel : t.basePointsLabel}
             </div>
             {result.minGuaranteeTopUpPoints > 0 && (
               <div className="breakdown-sub">
-                含官方保底补齐 +{result.minGuaranteeTopUpPoints.toLocaleString()}
+                {t.minGuaranteeSub(result.minGuaranteeTopUpPoints.toLocaleString())}
               </div>
             )}
           </div>
           <div className="breakdown-val tabular">
-            +{result.basePoints.toLocaleString()} {program.pointUnitName}
+            +{result.basePoints.toLocaleString()} {locProg.pointUnitName}
           </div>
         </div>
 
         {!program.isPercentCashback && (
           <div className="breakdown-row">
             <div>
-              <div className="breakdown-label">会员等级加成</div>
+              <div className="breakdown-label">{t.eliteBonusLabel}</div>
               {result.hasOverrideMultiplier && (
-                <div className="breakdown-sub">
-                  已启用多倍积分房型，不叠加等级倍率
-                </div>
+                <div className="breakdown-sub">{t.overrideEliteSub}</div>
               )}
             </div>
             <div className="breakdown-val tabular">
-              +{result.eliteBonusPoints.toLocaleString()} {program.pointUnitName}
+              +{result.eliteBonusPoints.toLocaleString()} {locProg.pointUnitName}
             </div>
           </div>
         )}
@@ -133,9 +143,11 @@ export const ResultCard: React.FC<ResultCardProps> = ({
             </div>
             <div
               className="breakdown-val tabular"
-              style={{ color: item.points > 0 ? 'var(--primary)' : 'var(--text-muted)' }}
+              style={{
+                color: item.points > 0 ? 'var(--primary)' : 'var(--text-muted)',
+              }}
             >
-              +{item.points.toLocaleString()} {program.pointUnitName}
+              +{item.points.toLocaleString()} {locProg.pointUnitName}
             </div>
           </div>
         ))}
@@ -157,7 +169,8 @@ export const ResultCard: React.FC<ResultCardProps> = ({
           }}
         >
           <span style={{ fontWeight: 700 }}>
-            当前估值：{result.valuation.effectiveValuePer10kCny.toFixed(
+            {t.currentValuation}
+            {result.valuation.effectiveValuePer10kCny.toFixed(
               program.displayPerSingleUnit ? 2 : 0
             )}{' '}
             {unitSuffix}
@@ -169,7 +182,7 @@ export const ResultCard: React.FC<ResultCardProps> = ({
             onClick={onOpenValuationSettings}
           >
             <SlidersHorizontal size={12} />
-            <span>全局估值设置</span>
+            <span>{t.globalValBtn}</span>
           </button>
         </div>
 
@@ -180,7 +193,9 @@ export const ResultCard: React.FC<ResultCardProps> = ({
             style={{ height: 32, fontSize: 12 }}
             min={0}
             step="any"
-            placeholder={`临时覆盖本次单价（默认 ${result.valuation.systemDefaultValuePer10kCny}）`}
+            placeholder={t.tempOverridePlaceholder(
+              result.valuation.systemDefaultValuePer10kCny
+            )}
             value={tempOverride}
             onChange={(e) => onTempOverrideChange(e.target.value)}
           />
@@ -189,7 +204,7 @@ export const ResultCard: React.FC<ResultCardProps> = ({
               type="button"
               className="btn"
               style={{ height: 32, padding: '0 10px' }}
-              title="清除单次临时覆盖"
+              title={t.clearTempTitle}
               onClick={() => onTempOverrideChange('')}
             >
               <RotateCcw size={13} />
@@ -201,7 +216,7 @@ export const ResultCard: React.FC<ResultCardProps> = ({
       {result.formulaNotes.length > 0 && (
         <div className="rule-banner" style={{ marginTop: 12 }}>
           <div style={{ fontWeight: 600, color: 'var(--text)' }}>
-            官方口径与取整说明
+            {t.formulaNotesTitle}
           </div>
           {result.formulaNotes.map((note, idx) => (
             <div key={idx}>• {note}</div>

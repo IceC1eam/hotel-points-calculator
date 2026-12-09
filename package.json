@@ -1,9 +1,31 @@
 {
   "name": "hotel-points-calculator",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
-  "description": "酒店常旅客积分价值与回血计算器（支持12家国际/国内酒店集团、精确官方规则、多活动叠加与可覆盖估值）",
+  "license": "MIT",
+  "description": "Bilingual (ZH/EN) hotel loyalty points value & stay return calculator covering 12 international and China hotel groups with exact official rules, promotion stacking, and overridable valuations.",
+  "homepage": "https://github.com/IceC1eam/hotel-points-calculator",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/IceC1eam/hotel-points-calculator.git"
+  },
+  "bugs": {
+    "url": "https://github.com/IceC1eam/hotel-points-calculator/issues"
+  },
+  "keywords": [
+    "hotel-loyalty",
+    "points-calculator",
+    "marriott",
+    "hilton",
+    "ihg",
+    "hyatt",
+    "accor",
+    "huazhu",
+    "travel-hacking",
+    "react",
+    "typescript"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -22,7 +44,7 @@
     "@vitejs/plugin-react": "^4.4.1",
     "typescript": "~5.8.3",
     "vite": "^6.3.5",
-    "vite-plugin-singlefile": "^2.3.4",
+    "vite-plugin-singlefile": "^2.3.0",
     "vitest": "^3.1.3"
   }
 }

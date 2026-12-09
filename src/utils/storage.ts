@@ -3,6 +3,7 @@ import {
   AwardDiscountMode,
   CurrencyCode,
   HotelProgram,
+  Locale,
   PromotionConfig,
   ValuationOverrides,
 } from '../types/loyalty';
@@ -10,6 +11,25 @@ import {
 const OVERRIDES_STORAGE_KEY = 'hotel_loyalty_calc_overrides_v1';
 const DRAFTS_STORAGE_KEY = 'hotel_loyalty_calc_drafts_v1';
 const SELECTED_PROGRAM_KEY = 'hotel_loyalty_calc_selected_program_v1';
+const LOCALE_STORAGE_KEY = 'hotel_loyalty_calc_locale_v1';
+
+export function loadLocale(): Locale {
+  try {
+    const saved = localStorage.getItem(LOCALE_STORAGE_KEY);
+    if (saved === 'en' || saved === 'zh') return saved;
+  } catch {
+    // ignore
+  }
+  return 'zh';
+}
+
+export function saveLocale(locale: Locale): void {
+  try {
+    localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+  } catch {
+    // ignore
+  }
+}
 
 export interface CompareDraftState {
   pointsInputMode: 'per_night' | 'total_stay';

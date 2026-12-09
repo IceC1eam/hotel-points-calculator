@@ -2,7 +2,9 @@ import React from 'react';
 import { Building2, Globe } from 'lucide-react';
 import { HOTEL_PROGRAMS } from '../data/hotelPrograms';
 import { resolvePointValuation } from '../engine/calculator';
-import { ValuationOverrides } from '../types/loyalty';
+import { localizeProgram, localizeTier } from '../i18n/programEn';
+import { getUiText } from '../i18n/translations';
+import { Locale, ValuationOverrides } from '../types/loyalty';
 import { ProgramDraftState } from '../utils/storage';
 
 interface HotelSelectorProps {
@@ -10,6 +12,7 @@ interface HotelSelectorProps {
   onSelect: (programId: string) => void;
   overrides: ValuationOverrides;
   drafts: Record<string, ProgramDraftState>;
+  locale: Locale;
 }
 
 export const HotelSelector: React.FC<HotelSelectorProps> = ({
@@ -17,7 +20,9 @@ export const HotelSelector: React.FC<HotelSelectorProps> = ({
   onSelect,
   overrides,
   drafts,
+  locale,
 }) => {
+  const t = getUiText(locale);
   const international = HOTEL_PROGRAMS.filter((p) => p.region === 'international');
   const domestic = HOTEL_PROGRAMS.filter((p) => p.region === 'domestic');
 
@@ -34,17 +39,21 @@ export const HotelSelector: React.FC<HotelSelectorProps> = ({
       <div className="hotel-grid">
         {programs.map((program) => {
           const val = resolvePointValuation(program, overrides);
+          const locProg = localizeProgram(program, locale);
           const isActive = program.id === selectedProgramId;
           const draft = drafts[program.id];
-          const tier =
-            program.tiers.find((t) => t.id === draft?.tierId) ?? program.tiers[0];
-          const shortTierName = tier.name.split(' ')[0].split('（')[0];
+          const tierId = draft?.tierId ?? program.tiers[0].id;
+          const locTier = localizeTier(program, tierId, locale);
+          const shortTierName =
+            locale === 'zh'
+              ? locTier.name.split(' ')[0].split('（')[0]
+              : locTier.name.replace(' Elite', '').replace(' (Invite)', '');
           const activePromoCount =
             draft?.promotions.filter((p) => p.enabled).length ?? 0;
 
           const unitLabel = program.displayPerSingleUnit
-            ? `¥${val.effectiveValuePer10kCny.toFixed(2)}/${program.pointUnitName}`
-            : `¥${val.effectiveValuePer10kCny.toFixed(0)}/万分`;
+            ? `¥${val.effectiveValuePer10kCny.toFixed(2)}/${locProg.pointUnitName}`
+            : `¥${val.effectiveValuePer10kCny.toFixed(0)}/${locale === 'zh' ? '万分' : '10k'}`;
 
           return (
             <button
@@ -56,9 +65,11 @@ export const HotelSelector: React.FC<HotelSelectorProps> = ({
             >
               <div className="hotel-chip-bar" />
               <div className="hotel-chip-name">
-                <span>{program.name}</span>
+                <span>{locProg.name}</span>
                 {activePromoCount > 0 && (
-                  <span className="promo-count-pill">+{activePromoCount}活动</span>
+                  <span className="promo-count-pill">
+                    {t.activePromoChip(activePromoCount)}
+                  </span>
                 )}
               </div>
               <div className="hotel-chip-val tabular">
@@ -66,7 +77,7 @@ export const HotelSelector: React.FC<HotelSelectorProps> = ({
                 <span>·</span>
                 <span>{shortTierName}</span>
                 {val.source === 'global_override' && (
-                  <span className="override-pill">自定义</span>
+                  <span className="override-pill">{t.customBadge}</span>
                 )}
               </div>
             </button>
@@ -78,8 +89,8 @@ export const HotelSelector: React.FC<HotelSelectorProps> = ({
 
   return (
     <div className="card hotel-selector-wrap">
-      {renderGroup('国际主流酒店集团（8 家 · 税前外币结算）', <Globe size={14} />, international)}
-      {renderGroup('国内本土酒店集团（4 家 · 人民币实付结算）', <Building2 size={14} />, domestic)}
+      {renderGroup(t.intlGroupTitle, <Globe size={14} />, international)}
+      {renderGroup(t.domGroupTitle, <Building2 size={14} />, domestic)}
     </div>
   );
 };

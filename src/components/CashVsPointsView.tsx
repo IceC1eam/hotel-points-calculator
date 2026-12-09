@@ -1,9 +1,12 @@
 import React, { useMemo } from 'react';
 import { Scale } from 'lucide-react';
 import { calculateCashVsPoints } from '../engine/calculator';
+import { localizeProgram } from '../i18n/programEn';
+import { getUiText } from '../i18n/translations';
 import {
   AwardDiscountMode,
   HotelProgram,
+  Locale,
   StayCalculationResult,
 } from '../types/loyalty';
 import { CompareDraftState } from '../utils/storage';
@@ -14,6 +17,7 @@ interface CashVsPointsViewProps {
   nights: number;
   compareState: CompareDraftState;
   onChange: (patch: Partial<CompareDraftState>) => void;
+  locale: Locale;
 }
 
 export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
@@ -22,7 +26,10 @@ export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
   nights,
   compareState,
   onChange,
+  locale,
 }) => {
+  const t = getUiText(locale);
+  const locProg = localizeProgram(program, locale);
   const {
     pointsInputMode,
     awardPointsInput,
@@ -43,6 +50,7 @@ export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
         customDiscountPercent: Number(customDiscountPercent) || 0,
         nights,
         includeForgonePoints,
+        locale,
       }),
     [
       stayResult,
@@ -53,12 +61,13 @@ export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
       customDiscountPercent,
       nights,
       includeForgonePoints,
+      locale,
     ]
   );
 
   const unitLabel = program.displayPerSingleUnit
-    ? `元 / ${program.pointUnitName}`
-    : '元 / 万分';
+    ? t.unitPerSingle(locProg.pointUnitName)
+    : t.unitPer10k;
 
   return (
     <div className="calc-layout">
@@ -67,12 +76,16 @@ export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
           <div>
             <h3 className="card-title">
               <Scale size={16} color="var(--primary)" />
-              <span>现金订 vs 积分房比价参数</span>
+              <span>{t.compareTitle}</span>
             </h3>
             <p className="card-subtitle">
-              自动关联「入住回血计算」中的 {program.name} 现金房价（¥
-              {stayResult.totalCashPaidCny.toFixed(0)} / {nights} 晚）与回血积分（
-              {stayResult.totalPoints.toLocaleString()} {program.pointUnitName}）
+              {t.compareSubtitle(
+                locProg.name,
+                stayResult.totalCashPaidCny.toFixed(0),
+                nights,
+                stayResult.totalPoints.toLocaleString(),
+                locProg.pointUnitName
+              )}
             </p>
           </div>
         </div>
@@ -80,21 +93,21 @@ export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
         <div className="form-grid">
           <div className="form-field">
             <label className="field-label">
-              <span>积分房所需{program.pointUnitName}</span>
+              <span>{t.awardPointsLabel(locProg.pointUnitName)}</span>
               <div className="segmented">
                 <button
                   type="button"
                   className={`segmented-btn ${pointsInputMode === 'per_night' ? 'active' : ''}`}
                   onClick={() => onChange({ pointsInputMode: 'per_night' })}
                 >
-                  每晚
+                  {t.perNight}
                 </button>
                 <button
                   type="button"
                   className={`segmented-btn ${pointsInputMode === 'total_stay' ? 'active' : ''}`}
                   onClick={() => onChange({ pointsInputMode: 'total_stay' })}
                 >
-                  总计
+                  {t.totalStay}
                 </button>
               </div>
             </label>
@@ -109,7 +122,7 @@ export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
 
           <div className="form-field">
             <label className="field-label">
-              <span>积分房额外现金税费/杂费（CNY）</span>
+              <span>{t.awardCopayLabel}</span>
             </label>
             <input
               type="number"
@@ -122,25 +135,20 @@ export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
 
           <div className="form-field full">
             <label className="field-label">
-              <span>连住积分优惠</span>
-              {program.awardDiscountHint && (
-                <span className="field-hint">{program.awardDiscountHint}</span>
+              <span>{t.awardDiscountLabel}</span>
+              {locProg.awardDiscountHint && (
+                <span className="field-hint">{locProg.awardDiscountHint}</span>
               )}
             </label>
             <div className="quick-tags">
-              {(
-                [
-                  ['none', '无额外优惠'],
-                  ['stay5_pay4', '住五免一（需 ≥ 5 晚）'],
-                  ['stay4_pay3', '住四免一（需 ≥ 4 晚）'],
-                  ['custom_percent', '自定义积分折扣'],
-                ] as [AwardDiscountMode, string][]
-              ).map(([mode, label]) => (
+              {t.awardDiscountModes.map(([mode, label]) => (
                 <button
                   key={mode}
                   type="button"
                   className={`quick-tag ${awardDiscountMode === mode ? 'active' : ''}`}
-                  onClick={() => onChange({ awardDiscountMode: mode })}
+                  onClick={() =>
+                    onChange({ awardDiscountMode: mode as AwardDiscountMode })
+                  }
                 >
                   {label}
                 </button>
@@ -149,7 +157,7 @@ export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
             {awardDiscountMode === 'custom_percent' && (
               <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                  减免比例（%）：
+                  {t.customDiscountLabel}
                 </span>
                 <input
                   type="number"
@@ -178,10 +186,7 @@ export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
                 checked={includeForgonePoints}
                 onChange={(e) => onChange({ includeForgonePoints: e.target.checked })}
               />
-              <span>
-                将「改用积分房而放弃的现金入住回血积分（约 ¥
-                {stayResult.totalValueCny.toFixed(0)}）」计入机会成本（推荐开启）
-              </span>
+              <span>{t.forgonePointsLabel(stayResult.totalValueCny.toFixed(0))}</span>
             </label>
           </div>
         </div>
@@ -191,41 +196,44 @@ export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
         <div className={`verdict-banner ${cmp.recommendation}`}>
           <h3 className="verdict-title">
             {cmp.recommendation === 'points'
-              ? '建议：积分兑换更划算'
+              ? t.verdictPoints
               : cmp.recommendation === 'cash'
-                ? '建议：直接现金预订更划算'
-                : '建议：两者成本基本持平'}
+                ? t.verdictCash
+                : t.verdictNeutral}
           </h3>
           <p className="verdict-desc">{cmp.summary}</p>
         </div>
 
         <div className="kpi-grid">
           <div className="kpi-box">
-            <div className="kpi-label">实际用出单价</div>
+            <div className="kpi-label">{t.realizedValueLabel}</div>
             <div className="kpi-val highlight tabular">
               ¥{cmp.realizedValuePer10kCny.toFixed(program.displayPerSingleUnit ? 2 : 0)}
             </div>
             <div className="breakdown-sub">{unitLabel}</div>
           </div>
           <div className="kpi-box">
-            <div className="kpi-label">现金订等效净成本</div>
+            <div className="kpi-label">{t.cashOptionCostLabel}</div>
             <div className="kpi-val tabular">¥{cmp.cashOptionNetCostCny.toFixed(0)}</div>
             <div className="breakdown-sub">
-              {includeForgonePoints ? '已扣除回血价值' : '未扣回血价值'}
+              {includeForgonePoints ? t.forgoneIncluded : t.forgoneExcluded}
             </div>
           </div>
           <div className="kpi-box">
-            <div className="kpi-label">积分订等效成本</div>
+            <div className="kpi-label">{t.pointsOptionCostLabel}</div>
             <div className="kpi-val tabular">¥{cmp.pointsOptionCostCny.toFixed(0)}</div>
             <div className="breakdown-sub">
-              消耗 {cmp.netAwardPointsRequired.toLocaleString()} {program.pointUnitName}
+              {t.pointsConsumedSub(
+                cmp.netAwardPointsRequired.toLocaleString(),
+                locProg.pointUnitName
+              )}
             </div>
           </div>
         </div>
 
         <div className="rule-banner">
           <div>
-            • 当前基准估值：
+            • {t.benchmarkLine}
             <strong>
               ¥{stayResult.valuation.effectiveValuePer10kCny.toFixed(
                 program.displayPerSingleUnit ? 2 : 0
@@ -234,7 +242,7 @@ export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
             </strong>
           </div>
           <div>
-            • 本次兑换相对基准：
+            • {t.vsBenchmarkLine}
             <strong>
               {cmp.vsBenchmarkPercent >= 0 ? '+' : ''}
               {cmp.vsBenchmarkPercent.toFixed(1)}%

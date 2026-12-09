@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Scale } from 'lucide-react';
 import { calculateCashVsPoints } from '../engine/calculator';
 import {
@@ -6,26 +6,31 @@ import {
   HotelProgram,
   StayCalculationResult,
 } from '../types/loyalty';
+import { CompareDraftState } from '../utils/storage';
 
 interface CashVsPointsViewProps {
   program: HotelProgram;
   stayResult: StayCalculationResult;
   nights: number;
+  compareState: CompareDraftState;
+  onChange: (patch: Partial<CompareDraftState>) => void;
 }
 
 export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
   program,
   stayResult,
   nights,
+  compareState,
+  onChange,
 }) => {
-  const [pointsInputMode, setPointsInputMode] = useState<'per_night' | 'total_stay'>('per_night');
-  const [awardPointsInput, setAwardPointsInput] = useState<string>(
-    program.displayPerSingleUnit ? '150' : '20000'
-  );
-  const [awardCashCopayCny, setAwardCashCopayCny] = useState<string>('0');
-  const [awardDiscountMode, setAwardDiscountMode] = useState<AwardDiscountMode>('none');
-  const [customDiscountPercent, setCustomDiscountPercent] = useState<string>('15');
-  const [includeForgonePoints, setIncludeForgonePoints] = useState<boolean>(true);
+  const {
+    pointsInputMode,
+    awardPointsInput,
+    awardCashCopayCny,
+    awardDiscountMode,
+    customDiscountPercent,
+    includeForgonePoints,
+  } = compareState;
 
   const cmp = useMemo(
     () =>
@@ -80,14 +85,14 @@ export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
                 <button
                   type="button"
                   className={`segmented-btn ${pointsInputMode === 'per_night' ? 'active' : ''}`}
-                  onClick={() => setPointsInputMode('per_night')}
+                  onClick={() => onChange({ pointsInputMode: 'per_night' })}
                 >
                   每晚
                 </button>
                 <button
                   type="button"
                   className={`segmented-btn ${pointsInputMode === 'total_stay' ? 'active' : ''}`}
-                  onClick={() => setPointsInputMode('total_stay')}
+                  onClick={() => onChange({ pointsInputMode: 'total_stay' })}
                 >
                   总计
                 </button>
@@ -98,7 +103,7 @@ export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
               className="input tabular"
               min={0}
               value={awardPointsInput}
-              onChange={(e) => setAwardPointsInput(e.target.value)}
+              onChange={(e) => onChange({ awardPointsInput: e.target.value })}
             />
           </div>
 
@@ -111,7 +116,7 @@ export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
               className="input tabular"
               min={0}
               value={awardCashCopayCny}
-              onChange={(e) => setAwardCashCopayCny(e.target.value)}
+              onChange={(e) => onChange({ awardCashCopayCny: e.target.value })}
             />
           </div>
 
@@ -129,13 +134,13 @@ export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
                   ['stay5_pay4', '住五免一（需 ≥ 5 晚）'],
                   ['stay4_pay3', '住四免一（需 ≥ 4 晚）'],
                   ['custom_percent', '自定义积分折扣'],
-                ] as const
+                ] as [AwardDiscountMode, string][]
               ).map(([mode, label]) => (
                 <button
                   key={mode}
                   type="button"
                   className={`quick-tag ${awardDiscountMode === mode ? 'active' : ''}`}
-                  onClick={() => setAwardDiscountMode(mode)}
+                  onClick={() => onChange({ awardDiscountMode: mode })}
                 >
                   {label}
                 </button>
@@ -152,7 +157,7 @@ export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
                   min={0}
                   max={90}
                   value={customDiscountPercent}
-                  onChange={(e) => setCustomDiscountPercent(e.target.value)}
+                  onChange={(e) => onChange({ customDiscountPercent: e.target.value })}
                 />
               </div>
             )}
@@ -171,7 +176,7 @@ export const CashVsPointsView: React.FC<CashVsPointsViewProps> = ({
               <input
                 type="checkbox"
                 checked={includeForgonePoints}
-                onChange={(e) => setIncludeForgonePoints(e.target.checked)}
+                onChange={(e) => onChange({ includeForgonePoints: e.target.checked })}
               />
               <span>
                 将「改用积分房而放弃的现金入住回血积分（约 ¥

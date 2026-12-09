@@ -3,18 +3,22 @@ import {
   Calculator,
   Hotel,
   Info,
+  RotateCcw,
   Scale,
   SlidersHorizontal,
 } from 'lucide-react';
-import { getProgramById, HOTEL_PROGRAMS } from './data/hotelPrograms';
+import { getProgramById } from './data/hotelPrograms';
 import { calculateStayReturn } from './engine/calculator';
+import { CurrencyCode, ValuationOverrides } from './types/loyalty';
 import {
-  CurrencyCode,
-  PromotionConfig,
-  ValuationOverrides,
-} from './types/loyalty';
-import {
+  CompareDraftState,
+  createDefaultProgramDraft,
+  loadProgramDrafts,
+  loadSelectedProgramId,
   loadValuationOverrides,
+  ProgramDraftState,
+  saveProgramDrafts,
+  saveSelectedProgramId,
   saveValuationOverrides,
 } from './utils/storage';
 import { HotelSelector } from './components/HotelSelector';
@@ -25,116 +29,98 @@ import { ValuationSettingsView } from './components/ValuationSettingsView';
 
 type TabKey = 'calculator' | 'compare' | 'valuations';
 
-function buildInitialPromosMap(): Record<string, PromotionConfig[]> {
-  const map: Record<string, PromotionConfig[]> = {};
-  for (const p of HOTEL_PROGRAMS) {
-    map[p.id] = p.presetPromotions.map((item) => ({ ...item }));
-  }
-  return map;
-}
-
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('calculator');
-  const [selectedProgramId, setSelectedProgramId] = useState<string>('marriott');
+  const [selectedProgramId, setSelectedProgramId] = useState<string>(() =>
+    loadSelectedProgramId()
+  );
   const [overrides, setOverrides] = useState<ValuationOverrides>(() =>
     loadValuationOverrides()
   );
 
-  // 每个集团独立维护活动配置
-  const [promosByProgram, setPromosByProgram] = useState<
-    Record<string, PromotionConfig[]>
-  >(() => buildInitialPromosMap());
+  // 每个酒店集团独立维护完整的会员等级、品牌、房价、活动、比价状态，并自动持久化
+  const [draftsByProgram, setDraftsByProgram] = useState<
+    Record<string, ProgramDraftState>
+  >(() => loadProgramDrafts());
 
   const program = useMemo(
     () => getProgramById(selectedProgramId),
     [selectedProgramId]
   );
 
-  const [brandRateId, setBrandRateId] = useState<string>(
-    program.brandRates[0].id
-  );
-  const [tierId, setTierId] = useState<string>(
-    program.tiers[Math.min(3, program.tiers.length - 1)].id
-  );
-  const [nights, setNights] = useState<string>('2');
-  const [priceMode, setPriceMode] = useState<'per_night' | 'total_stay'>('per_night');
-  const [inputAmount, setInputAmount] = useState<string>('800');
-  const [inputCurrency, setInputCurrency] = useState<CurrencyCode>('CNY');
-  const [inputIncludesTax, setInputIncludesTax] = useState<boolean>(true);
-  const [taxRatePercent, setTaxRatePercent] = useState<string>('16.6');
-  const [tempOverride, setTempOverride] = useState<string>('');
+  const currentDraft =
+    draftsByProgram[program.id] ?? createDefaultProgramDraft(program);
 
-  // 持久化估值覆盖
+  // 自动持久化估值覆盖、各集团完整草稿、当前选中的集团
   useEffect(() => {
     saveValuationOverrides(overrides);
   }, [overrides]);
 
-  // 切换酒店集团时同步品牌档位、会员等级、默认税费设置并清空单次临时覆盖
-  const handleSelectProgram = (nextId: string) => {
-    const nextProgram = getProgramById(nextId);
-    setSelectedProgramId(nextId);
-    setBrandRateId(nextProgram.brandRates[0].id);
-    // 默认选一个中高等级方便直观体验，或选最后一个
-    const defaultTierIdx = Math.min(3, nextProgram.tiers.length - 1);
-    setTierId(nextProgram.tiers[defaultTierIdx].id);
-    setTempOverride('');
+  useEffect(() => {
+    saveProgramDrafts(draftsByProgram);
+  }, [draftsByProgram]);
 
-    if (nextProgram.region === 'domestic') {
-      setInputCurrency('CNY');
-      setInputIncludesTax(true);
-      setTaxRatePercent('0');
-    } else {
-      if (taxRatePercent === '0') {
-        setTaxRatePercent('16.6');
-      }
-    }
-  };
+  useEffect(() => {
+    saveSelectedProgramId(selectedProgramId);
+  }, [selectedProgramId]);
 
-  const currentPromos = promosByProgram[program.id] ?? [];
-
-  const handlePromosChange = (nextPromos: PromotionConfig[]) => {
-    setPromosByProgram((prev) => ({
+  const updateCurrentDraft = (patch: Partial<ProgramDraftState>) => {
+    setDraftsByProgram((prev) => ({
       ...prev,
-      [program.id]: nextPromos,
+      [program.id]: {
+        ...(prev[program.id] ?? createDefaultProgramDraft(program)),
+        ...patch,
+      },
     }));
   };
 
-  const numericNights = Math.max(1, Math.floor(Number(nights) || 1));
+  const updateCurrentCompare = (patch: Partial<CompareDraftState>) => {
+    setDraftsByProgram((prev) => {
+      const existing = prev[program.id] ?? createDefaultProgramDraft(program);
+      return {
+        ...prev,
+        [program.id]: {
+          ...existing,
+          compare: {
+            ...existing.compare,
+            ...patch,
+          },
+        },
+      };
+    });
+  };
+
+  const resetCurrentProgramDraft = () => {
+    setDraftsByProgram((prev) => ({
+      ...prev,
+      [program.id]: createDefaultProgramDraft(program),
+    }));
+  };
+
+  const numericNights = Math.max(1, Math.floor(Number(currentDraft.nights) || 1));
   const parsedTempOverride =
-    tempOverride.trim() !== '' && Number.isFinite(Number(tempOverride))
-      ? Math.max(0, Number(tempOverride))
+    currentDraft.tempOverride.trim() !== '' &&
+    Number.isFinite(Number(currentDraft.tempOverride))
+      ? Math.max(0, Number(currentDraft.tempOverride))
       : undefined;
 
   const stayResult = useMemo(
     () =>
       calculateStayReturn({
         program,
-        brandRateId,
-        tierId,
+        brandRateId: currentDraft.brandRateId,
+        tierId: currentDraft.tierId,
         nights: numericNights,
-        priceMode,
-        inputAmount: Number(inputAmount) || 0,
-        inputCurrency,
-        inputIncludesTax,
-        taxRatePercent: Number(taxRatePercent) || 0,
-        promotions: currentPromos,
+        priceMode: currentDraft.priceMode,
+        inputAmount: Number(currentDraft.inputAmount) || 0,
+        inputCurrency: currentDraft.inputCurrency,
+        inputIncludesTax: currentDraft.inputIncludesTax,
+        taxRatePercent: Number(currentDraft.taxRatePercent) || 0,
+        promotions: currentDraft.promotions,
         overrides,
         tempPointValueOverride: parsedTempOverride,
       }),
-    [
-      program,
-      brandRateId,
-      tierId,
-      numericNights,
-      priceMode,
-      inputAmount,
-      inputCurrency,
-      inputIncludesTax,
-      taxRatePercent,
-      currentPromos,
-      overrides,
-      parsedTempOverride,
-    ]
+    [program, currentDraft, numericNights, overrides, parsedTempOverride]
   );
 
   const customOverrideCount = Object.keys(overrides.per10kCny).length;
@@ -150,7 +136,7 @@ export default function App() {
             <div>
               <h1 className="brand-title">酒店常旅客积分价值计算器</h1>
               <p className="brand-subtitle">
-                12 大国际/国内集团 · 2026 国内实战基准 · 官方精确规则与活动叠加
+                12 大国际/国内集团 · 2026 国内实战基准 · 各集团配置自动记忆
               </p>
             </div>
           </div>
@@ -191,8 +177,9 @@ export default function App() {
         {activeTab !== 'valuations' && (
           <HotelSelector
             selectedProgramId={selectedProgramId}
-            onSelect={handleSelectProgram}
+            onSelect={setSelectedProgramId}
             overrides={overrides}
+            drafts={draftsByProgram}
           />
         )}
 
@@ -217,6 +204,15 @@ export default function App() {
                     </h3>
                     <p className="card-subtitle">{program.earningRuleSummary}</p>
                   </div>
+                  <button
+                    type="button"
+                    className="btn"
+                    title="重置当前酒店集团的填写信息与活动"
+                    onClick={resetCurrentProgramDraft}
+                  >
+                    <RotateCcw size={13} />
+                    <span>重置本集团</span>
+                  </button>
                 </div>
 
                 <div className="form-grid">
@@ -224,8 +220,10 @@ export default function App() {
                     <label className="field-label">品牌倍率档位</label>
                     <select
                       className="select"
-                      value={brandRateId}
-                      onChange={(e) => setBrandRateId(e.target.value)}
+                      value={currentDraft.brandRateId}
+                      onChange={(e) =>
+                        updateCurrentDraft({ brandRateId: e.target.value })
+                      }
                     >
                       {program.brandRates.map((b) => (
                         <option key={b.id} value={b.id}>
@@ -236,19 +234,22 @@ export default function App() {
                     <span className="field-hint">
                       {
                         (
-                          program.brandRates.find((b) => b.id === brandRateId) ??
-                          program.brandRates[0]
+                          program.brandRates.find(
+                            (b) => b.id === currentDraft.brandRateId
+                          ) ?? program.brandRates[0]
                         ).examples
                       }
                     </span>
                   </div>
 
                   <div className="form-field">
-                    <label className="field-label">会员等级</label>
+                    <label className="field-label">会员等级（独立记忆）</label>
                     <select
                       className="select"
-                      value={tierId}
-                      onChange={(e) => setTierId(e.target.value)}
+                      value={currentDraft.tierId}
+                      onChange={(e) =>
+                        updateCurrentDraft({ tierId: e.target.value })
+                      }
                     >
                       {program.tiers.map((t) => (
                         <option key={t.id} value={t.id}>
@@ -266,8 +267,10 @@ export default function App() {
                       className="input tabular"
                       min={1}
                       max={90}
-                      value={nights}
-                      onChange={(e) => setNights(e.target.value)}
+                      value={currentDraft.nights}
+                      onChange={(e) =>
+                        updateCurrentDraft({ nights: e.target.value })
+                      }
                     />
                     <div className="quick-tags">
                       {[1, 2, 3, 4, 5].map((n) => (
@@ -275,7 +278,7 @@ export default function App() {
                           key={n}
                           type="button"
                           className={`quick-tag ${numericNights === n ? 'active' : ''}`}
-                          onClick={() => setNights(String(n))}
+                          onClick={() => updateCurrentDraft({ nights: String(n) })}
                         >
                           {n} 晚
                         </button>
@@ -289,15 +292,19 @@ export default function App() {
                       <div className="segmented">
                         <button
                           type="button"
-                          className={`segmented-btn ${priceMode === 'per_night' ? 'active' : ''}`}
-                          onClick={() => setPriceMode('per_night')}
+                          className={`segmented-btn ${currentDraft.priceMode === 'per_night' ? 'active' : ''}`}
+                          onClick={() =>
+                            updateCurrentDraft({ priceMode: 'per_night' })
+                          }
                         >
                           每晚
                         </button>
                         <button
                           type="button"
-                          className={`segmented-btn ${priceMode === 'total_stay' ? 'active' : ''}`}
-                          onClick={() => setPriceMode('total_stay')}
+                          className={`segmented-btn ${currentDraft.priceMode === 'total_stay' ? 'active' : ''}`}
+                          onClick={() =>
+                            updateCurrentDraft({ priceMode: 'total_stay' })
+                          }
                         >
                           总计
                         </button>
@@ -307,9 +314,11 @@ export default function App() {
                       <select
                         className="select"
                         style={{ width: 92, flexShrink: 0 }}
-                        value={inputCurrency}
+                        value={currentDraft.inputCurrency}
                         onChange={(e) =>
-                          setInputCurrency(e.target.value as CurrencyCode)
+                          updateCurrentDraft({
+                            inputCurrency: e.target.value as CurrencyCode,
+                          })
                         }
                       >
                         <option value="CNY">CNY ¥</option>
@@ -321,8 +330,10 @@ export default function App() {
                         className="input tabular"
                         min={0}
                         step="any"
-                        value={inputAmount}
-                        onChange={(e) => setInputAmount(e.target.value)}
+                        value={currentDraft.inputAmount}
+                        onChange={(e) =>
+                          updateCurrentDraft({ inputAmount: e.target.value })
+                        }
                       />
                     </div>
                   </div>
@@ -334,15 +345,19 @@ export default function App() {
                         <div className="segmented">
                           <button
                             type="button"
-                            className={`segmented-btn ${inputIncludesTax ? 'active' : ''}`}
-                            onClick={() => setInputIncludesTax(true)}
+                            className={`segmented-btn ${currentDraft.inputIncludesTax ? 'active' : ''}`}
+                            onClick={() =>
+                              updateCurrentDraft({ inputIncludesTax: true })
+                            }
                           >
                             输入为含税总价
                           </button>
                           <button
                             type="button"
-                            className={`segmented-btn ${!inputIncludesTax ? 'active' : ''}`}
-                            onClick={() => setInputIncludesTax(false)}
+                            className={`segmented-btn ${!currentDraft.inputIncludesTax ? 'active' : ''}`}
+                            onClick={() =>
+                              updateCurrentDraft({ inputIncludesTax: false })
+                            }
                           >
                             输入为税前净价
                           </button>
@@ -356,8 +371,10 @@ export default function App() {
                           min={0}
                           max={50}
                           step={0.1}
-                          value={taxRatePercent}
-                          onChange={(e) => setTaxRatePercent(e.target.value)}
+                          value={currentDraft.taxRatePercent}
+                          onChange={(e) =>
+                            updateCurrentDraft({ taxRatePercent: e.target.value })
+                          }
                         />
                         <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
                           % 综合税费率
@@ -372,8 +389,10 @@ export default function App() {
                             <button
                               key={rate}
                               type="button"
-                              className={`quick-tag ${taxRatePercent === rate ? 'active' : ''}`}
-                              onClick={() => setTaxRatePercent(rate)}
+                              className={`quick-tag ${currentDraft.taxRatePercent === rate ? 'active' : ''}`}
+                              onClick={() =>
+                                updateCurrentDraft({ taxRatePercent: rate })
+                              }
                             >
                               {label}
                             </button>
@@ -399,8 +418,10 @@ export default function App() {
               {/* 促销活动面板 */}
               <PromotionPanel
                 program={program}
-                promotions={currentPromos}
-                onChange={handlePromosChange}
+                promotions={currentDraft.promotions}
+                onChange={(nextPromos) =>
+                  updateCurrentDraft({ promotions: nextPromos })
+                }
               />
             </div>
 
@@ -409,8 +430,10 @@ export default function App() {
               program={program}
               result={stayResult}
               nights={numericNights}
-              tempOverride={tempOverride}
-              onTempOverrideChange={setTempOverride}
+              tempOverride={currentDraft.tempOverride}
+              onTempOverrideChange={(val) =>
+                updateCurrentDraft({ tempOverride: val })
+              }
               onOpenValuationSettings={() => setActiveTab('valuations')}
             />
           </div>
@@ -421,6 +444,8 @@ export default function App() {
             program={program}
             stayResult={stayResult}
             nights={numericNights}
+            compareState={currentDraft.compare}
+            onChange={updateCurrentCompare}
           />
         )}
 
@@ -430,7 +455,7 @@ export default function App() {
       </main>
 
       <footer className="app-footer">
-        酒店常旅客积分价值计算器 · 2026 国内实战基准（支持三层估值覆盖：单次临时覆盖 &gt; 全局自定义 &gt; 系统默认）
+        酒店常旅客积分价值计算器 · 2026 国内实战基准（支持各集团独立状态记忆与本地自动持久化）
       </footer>
     </div>
   );

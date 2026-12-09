@@ -279,6 +279,17 @@ body {
   color: var(--warning);
 }
 
+.promo-count-pill {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--primary-soft);
+  color: var(--primary);
+  white-space: nowrap;
+}
+
 /* Main two-column layout */
 .calc-layout {
   display: grid;
